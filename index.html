@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nagham">
+<meta name="theme-color" content="#05060f">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Nagham — music from YouTube</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>NAGHAM</b><span class="ar">نغم</span></div>
+  <button id="setBtn" class="icon-btn" aria-label="Settings"></button>
+</header>
+
+<!-- The YouTube player. Always fully visible while something is loaded (YouTube's rules):
+     never covered, never smaller than 200 × 200 px, never hidden while it plays. -->
+<section id="stage" class="stage" hidden aria-label="Now playing">
+  <div class="holo">
+    <div class="holo-ring" aria-hidden="true"></div>
+    <div class="video"><div id="yt"></div></div>
+  </div>
+  <div class="tap-hint" id="tapHint" hidden>Tap the video once to start — iPhone needs one tap the first time</div>
+  <div class="np">
+    <div class="np-txt"><b id="npTitle"></b><small id="npChannel"></small></div>
+    <button id="npPlay" class="icon-btn np-play" aria-label="Play"></button>
+    <button id="npNext" class="icon-btn np-play" aria-label="Next"></button>
+    <button id="npLike" class="icon-btn" aria-label="Like"></button>
+    <button id="npMore" class="icon-btn" aria-label="More"></button>
+  </div>
+  <div class="seek">
+    <span id="tCur">0:00</span>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+    <span id="tDur">0:00</span>
+  </div>
+  <div class="ctrl">
+    <button id="bShuffle" class="icon-btn" aria-label="Shuffle"></button>
+    <button id="bPrev" class="icon-btn mid" aria-label="Previous"></button>
+    <button id="bPlay" class="play" aria-label="Play"></button>
+    <button id="bNext" class="icon-btn mid" aria-label="Next"></button>
+    <button id="bRepeat" class="icon-btn" aria-label="Repeat: off"></button>
+  </div>
+  <div class="ctrl2">
+    <div class="eq" id="eq" aria-hidden="true"></div>
+    <button id="bQueue" class="pill">Up next</button>
+    <button id="bClose" class="pill">Close player</button>
+  </div>
+</section>
+
+<main id="view" tabindex="-1"></main>
+
+<nav class="tabs" id="tabs">
+  <a href="#home" data-tab="home"><span class="ic" data-ic="home"></span>Home</a>
+  <a href="#search" data-tab="search"><span class="ic" data-ic="search"></span>Search</a>
+  <a href="#library" data-tab="library"><span class="ic" data-ic="library"></span>Library</a>
+</nav>
+
+<div id="sheet" class="sheet" hidden><div class="sheet-card" id="sheetCard"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
