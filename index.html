@@ -7,19 +7,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Nagham">
-<meta name="theme-color" content="#05060f">
+<meta name="theme-color" content="#0c241d">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Nagham — music from YouTube</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
+<script>try{var d=document.documentElement;d.dataset.theme=JSON.parse(localStorage.getItem("ny.theme")||'"emerald"');if(JSON.parse(localStorage.getItem("ny.fx")||"false"))d.classList.add("fx")}catch(e){}</script>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true"></span><b>NAGHAM</b><span class="ar">نغم</span></div>
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>Nagham</b></div>
   <button id="setBtn" class="icon-btn" aria-label="Settings"></button>
 </header>
 
@@ -51,7 +52,7 @@
     <button id="bRepeat" class="icon-btn" aria-label="Repeat: off"></button>
   </div>
   <div class="ctrl2">
-    <div class="eq" id="eq" aria-hidden="true"></div>
+    <div class="eq"></div>
     <button id="bQueue" class="pill">Up next</button>
     <button id="bClose" class="pill">Close player</button>
   </div>

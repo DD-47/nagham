@@ -4,7 +4,7 @@
    nothing is drawn over it, and YouTube's own ads and controls are untouched.
    Everything you save (key, likes, playlists, history) stays on this phone. */
 "use strict";
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "1.4.0";
 const API = "https://www.googleapis.com/youtube/v3/";
 
 /* ================================================================ helpers */
@@ -55,16 +55,16 @@ const store = {
   del(k) { try { localStorage.removeItem("ny." + k); } catch {} },
 };
 const lib = {
-  key: store.get("key", ""), region: store.get("region", "DZ"),
+  key: store.get("key", ""), region: store.get("region", "DZ"), theme: store.get("theme", "emerald"), fx: store.get("fx", false),
   liked: store.get("liked", []), playlists: store.get("playlists", []), history: store.get("history", []),
-  save() { for (const k of ["key", "region", "liked", "playlists", "history"]) store.set(k, this[k]); },
+  save() { for (const k of ["key", "region", "theme", "fx", "liked", "playlists", "history"]) store.set(k, this[k]); },
 };
 const slim = (t) => ({ id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur || 0 });
 const isLiked = (t) => lib.liked.some((x) => x.id === t.id);
 function toggleLike(t) {
   const i = lib.liked.findIndex((x) => x.id === t.id);
   if (i >= 0) { lib.liked.splice(i, 1); toast("Removed from Liked"); } else { lib.liked.unshift(slim(t)); toast("Added to Liked"); }
-  lib.save(); paintLike();
+  lib.save(); paintLike(true);
   if (["library", "liked"].includes(route())) render();
 }
 function pushHistory(t) { lib.history = [slim(t), ...lib.history.filter((x) => x.id !== t.id)].slice(0, 60); lib.save(); }
@@ -231,8 +231,10 @@ function paintPlay() {
   $("#bPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#npPlay").innerHTML = svg(playing ? "pause" : "play", 18); $("#npPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
   $("#stage").classList.toggle("playing", playing);
+  document.body.classList.toggle("is-playing", playing);
 }
-function paintLike() { const t = cur(); if (!t) return; const on = isLiked(t); $("#npLike").innerHTML = svg(on ? "heartF" : "heart", 24); $("#npLike").classList.toggle("on", on); $("#npLike").setAttribute("aria-pressed", String(on)); }
+function paintLike(pop) { const t = cur(); if (!t) return; const on = isLiked(t);
+  if (pop && on && !reduced()) $("#npLike").animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], { duration: 380, easing: "cubic-bezier(.2,.9,.3,1.4)" }); $("#npLike").innerHTML = svg(on ? "heartF" : "heart", 24); $("#npLike").classList.toggle("on", on); $("#npLike").setAttribute("aria-pressed", String(on)); }
 function paintModes() {
   $("#bShuffle").innerHTML = svg("shuffle", 22); $("#bShuffle").classList.toggle("on", P.shuffle); $("#bShuffle").setAttribute("aria-pressed", String(P.shuffle));
   $("#bRepeat").innerHTML = svg("repeat", 22) + (P.repeat === "one" ? '<small style="position:absolute;font:800 9px sans-serif">1</small>' : "");
@@ -261,14 +263,6 @@ $("#bQueue").onclick = () => {
   sheet(`<h3>Up next</h3><div class="list">${items.map(({ t, k }) => `<div class="item${k === P.i ? " now" : ""}"><button class="go" data-k="${k}">${thumbHTML(t, 96)}<span class="t"><b>${esc(t.title)}</b><small>${esc(t.channel)}</small></span></button></div>`).join("")}</div>`,
     (e) => { const b = e.target.closest("[data-k]"); if (b) { start(+b.dataset.k); closeSheet(); } });
 };
-// decorative light bars (they move with time while playing; they do not read the music)
-const eq = $("#eq"); eq.innerHTML = "<i></i>".repeat(28);
-let eqT = 0;
-setInterval(() => {
-  if (reduced() || $("#stage").hidden) return;
-  eqT += 1; const on = P.state === 1;
-  eq.querySelectorAll("i").forEach((b, k) => { const v = on ? 0.25 + 0.75 * Math.abs(Math.sin(eqT * 0.55 + k * 0.7) * Math.cos(eqT * 0.21 + k * 0.33)) : 0.15; b.style.height = Math.round(v * 100) + "%"; });
-}, 110);
 // while you scroll a long list, the player keeps only the video and the main buttons;
 // lists scroll so that nothing ends up hidden under the player or the tabs
 addEventListener("scroll", () => $("#stage").classList.toggle("min", scrollY > 60), { passive: true });
@@ -317,7 +311,7 @@ function namePlaylist(pl, t, tracks, suggested = "") {
 }
 
 /* ================================================================ views */
-const MOODS = ["Raï", "Chaabi", "Gnawa", "Andalusian", "Arabic pop", "Lo-fi", "Oud", "Rap DZ", "Chill", "Workout", "Piano", "Jazz"];
+const MOODS = ["Pop", "Hip-hop", "Chill", "Workout", "Focus", "Party", "Rock", "R&B", "Jazz", "Acoustic", "Electronic", "Classical"];
 const REGIONS = [["DZ", "Algeria"], ["MA", "Morocco"], ["TN", "Tunisia"], ["EG", "Egypt"], ["SA", "Saudi Arabia"], ["AE", "UAE"], ["FR", "France"], ["US", "USA"], ["GB", "UK"]];
 const view = $("#view");
 let listCtx = { list: [], from: "" }, rowLists = {}, dir = 1;
@@ -326,7 +320,7 @@ const thumbHTML = (t, w) => `<span class="thumb"${w ? ` style="width:${w}px"` : 
 const cardHTML = (t, row, k) => `<button class="card" data-row="${row}" data-k="${k}">${thumbHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.channel)}</small></button>`;
 const skelRow = () => '<div class="card"><div class="thumb skel"></div><div class="skel" style="height:14px;margin-top:10px;width:80%"></div></div>'.repeat(3);
 function itemRows(list, { pl } = {}) {
-  return `<div class="list">${list.map((t, k) => `<div class="item${cur()?.id === t.id ? " now" : ""}"><button class="go" data-play="${k}">${thumbHTML(t, 112)}<span class="t"><b>${esc(t.title)}</b><small>${isLiked(t) ? '<span style="color:var(--mg)">♥</span> ' : ""}${esc(t.channel)}</small></span></button><button class="icon-btn" data-menu="${k}" ${pl ? `data-pl="${esc(pl)}"` : ""} aria-label="More">${svg("more", 20)}</button></div>`).join("")}</div>`;
+  return `<div class="list">${list.map((t, k) => `<div class="item${cur()?.id === t.id ? " now" : ""}"><button class="go" data-play="${k}">${thumbHTML(t, 112)}<span class="t"><b><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>${esc(t.title)}</b><small>${isLiked(t) ? '<span style="color:var(--cy)">♥</span> ' : ""}${esc(t.channel)}${t.dur ? " · " + fmtT(t.dur) : ""}</small></span></button><button class="icon-btn" data-menu="${k}" ${pl ? `data-pl="${esc(pl)}"` : ""} aria-label="More">${svg("more", 20)}</button></div>`).join("")}</div>`;
 }
 function paintRows() { view.querySelectorAll("[data-play]").forEach((b) => { const t = listCtx.list[+b.dataset.play]; b.parentElement.classList.toggle("now", !!t && cur()?.id === t.id); }); }
 function setupCard() {
@@ -338,7 +332,8 @@ function errBox(msg, retry) { return `<div class="empty"><b>Something went wrong
 function homeView() {
   const h = new Date().getHours(), g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   const rname = REGIONS.find((r) => r[0] === lib.region)?.[1] || lib.region;
-  view.innerHTML = `<h1 class="hero"><span class="glitch" data-t="${g}">${g}</span></h1><p class="sub">Music from YouTube, in a futuristic skin.</p>
+  view.innerHTML = `<h1 class="hero">${g}</h1>
+    ${lib.history.length ? `<div class="quick">${lib.history.slice(0, 6).map((t, k) => `<button class="q" data-row="hist" data-k="${k}">${thumbHTML(t)}<b>${esc(t.title)}</b></button>`).join("")}</div>` : '<p class="sub">Music from YouTube.</p>'}
     <div class="chips" id="moods">${MOODS.map((m) => `<button class="chip" data-q="${esc(m)}">${esc(m)}</button>`).join("")}</div>
     ${lib.key ? "" : setupCard()}
     ${lib.history.length ? `<div class="sec-h"><h3>Recently played</h3><a href="#history">See all</a></div><div class="row">${lib.history.slice(0, 12).map((t, k) => cardHTML(t, "hist", k)).join("")}</div>` : ""}
@@ -420,7 +415,7 @@ async function openLink(link) {
 }
 
 function libraryView() {
-  view.innerHTML = `<h1 class="hero"><span class="glitch" data-t="Library">Library</span></h1>
+  view.innerHTML = `<h1 class="hero">Your library</h1>
     <div class="lib-grid">
       <a class="panel lib-card" href="#liked"><span style="color:var(--mg)">${svg("heartF", 24)}</span><b>Liked</b><small>${plural(lib.liked.length, "song")}</small></a>
       <a class="panel lib-card" href="#history"><span style="color:var(--cy)">${svg("repeat", 24)}</span><b>Recently played</b><small>${plural(lib.history.length, "song")}</small></a>
@@ -450,6 +445,10 @@ function listView(title, list, sub, { pl } = {}) {
 function settingsView() {
   const addr = siteAddress();
   view.innerHTML = `<a class="back" href="#home">${svg("back", 20)}Home</a><h1 class="hero">Settings</h1>
+    <div class="panel setup"><h3>Look</h3>
+      <div class="swatches" id="themes">${THEMES.map(([k, n, c]) => `<button class="sw${lib.theme === k ? " on" : ""}" data-theme-pick="${k}" aria-pressed="${lib.theme === k}"><i style="background:${c}${k === "mint" ? ";box-shadow:inset 0 0 0 7px #ecf8f2" : ""}"></i>${esc(n)}</button>`).join("")}</div>
+      <label class="toggle"><input type="checkbox" id="fxOn" ${lib.fx ? "checked" : ""}><span><b>Futuristic effects</b><small>Moving star sky, glowing ring around the player, light under your finger</small></span></label>
+    </div>
     <div class="panel setup">
       <h3>${svg("key", 20)} Your YouTube API key</h3>
       <p class="sub">Free from Google. It stays on this iPhone only.</p>
@@ -478,6 +477,9 @@ function settingsView() {
       <div class="acts" style="margin-top:12px"><button class="btn ghost" id="clrHist">Clear history</button><button class="btn ghost" id="clrAll" style="color:var(--bad)">Delete all my data</button></div>
       <p class="note">Uses YouTube API Services · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a> · Nagham v${APP_VERSION}</p>
     </div>`;
+  $("#themes").onclick = (e) => { const b = e.target.closest("[data-theme-pick]"); if (!b) return; lib.theme = b.dataset.themePick; lib.save(); applyLook();
+    document.querySelectorAll("[data-theme-pick]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); };
+  $("#fxOn").onchange = (e) => { lib.fx = e.target.checked; lib.save(); applyLook(); toast(lib.fx ? "Futuristic effects on" : "Futuristic effects off"); };
   $("#keyForm").onsubmit = async (e) => {
     e.preventDefault(); const k = $("#keyInp").value.trim(), msg = $("#keyMsg");
     if (!/^[\w-]{30,60}$/.test(k)) { msg.className = "sub err"; msg.textContent = "That doesn't look like an API key. It usually starts with AIza and has about 39 characters."; return; }
@@ -499,7 +501,7 @@ function settingsView() {
 view.addEventListener("click", (e) => {
   const p = e.target.closest("[data-play]"); if (p) { playList(listCtx.list, +p.dataset.play, listCtx.from); return; }
   const m = e.target.closest("[data-menu]"); if (m) return trackMenu(listCtx.list[+m.dataset.menu], { pl: m.dataset.pl });
-  const c = e.target.closest("button.card[data-row]"); if (c) { const list = rowLists[c.dataset.row] || []; playList(list, +c.dataset.k, c.dataset.row === "trend" ? "Trending" : "Recently played"); return; }
+  const c = e.target.closest("button[data-row]"); if (c) { const list = rowLists[c.dataset.row] || []; playList(list, +c.dataset.k, c.dataset.row === "trend" ? "Trending" : "Recently played"); return; }
   const r = e.target.closest("[data-retry]"); if (r) { r.dataset.retry === "trend" ? loadTrending() : runSearch(true); }
 });
 function render() {
@@ -518,14 +520,13 @@ function animateIn(root, screen = false) {
   if (reduced()) return;
   if (screen) { view.classList.remove("enter", "back-dir"); void view.offsetWidth; view.classList.add("enter"); if (dir < 0) view.classList.add("back-dir"); dir = 1; }
   let i = 0; root.querySelectorAll(".card, .item, .lib-card, .panel").forEach((el) => { if (el.classList.contains("pop")) return; el.style.setProperty("--i", String(i++ % 12)); el.classList.add("pop"); });
-  const g = root.querySelector(".glitch"); if (g) { g.classList.remove("go"); void g.offsetWidth; g.classList.add("go"); }
 }
 let lastHash = location.hash;
 addEventListener("hashchange", () => { closeSheet(); if (location.hash !== lastHash) { lastHash = location.hash; render(); scrollTo(0, 0); } });
 addEventListener("popstate", () => { dir = -1; });
 // tilt + light under the finger on cards; a ripple where you tap
 document.addEventListener("pointermove", (e) => {
-  const c = e.target.closest?.(".card"); if (!c || reduced()) return;
+  const c = e.target.closest?.(".card"); if (!c || reduced() || !lib.fx) return;
   const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   c.style.setProperty("--rx", ((0.5 - y) * 12).toFixed(1) + "deg"); c.style.setProperty("--ry", ((x - 0.5) * 14).toFixed(1) + "deg");
   c.style.setProperty("--mx", (x * 100).toFixed(0) + "%"); c.style.setProperty("--my", (y * 100).toFixed(0) + "%"); c.classList.add("tilt");
@@ -534,41 +535,53 @@ const untilt = (e) => { const c = e.target.closest?.(".card"); if (c) { c.classL
 document.addEventListener("pointerup", untilt, { passive: true });
 document.addEventListener("pointerout", untilt, { passive: true });
 document.addEventListener("pointerdown", (e) => {
-  const b = e.target.closest?.(".btn, .chip, .card, .item .go, .lib-card, .play"); if (!b || reduced()) return;
+  const b = e.target.closest?.(".btn, .chip, .card, .item .go, .lib-card, .play, .q"); if (!b || reduced() || !lib.fx) return;
   const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 1.4, d = document.createElement("span");
   d.className = "ripple"; d.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
   if (getComputedStyle(b).position === "static") b.style.position = "relative";
   b.style.overflow = b.classList.contains("card") ? "" : "hidden"; b.appendChild(d); setTimeout(() => d.remove(), 650);
 }, { passive: true });
 
-/* ---- the sky: stars, slow aurora and a neon horizon grid (paused when hidden) ---- */
-(() => {
-  const c = $("#sky"), g = c.getContext("2d"); let W = 0, H = 0, raf = 0, last = 0;
+/* ================================================================ themes + futuristic effects */
+const THEMES = [["emerald", "Emerald", "#34d399"], ["forest", "Dark forest", "#4ade80"], ["mint", "Light mint", "#047857"], ["blue", "Deep blue", "#22d3ee"]];
+function applyLook() {
+  const d = document.documentElement;
+  if (!reduced() && d.dataset.theme && d.dataset.theme !== lib.theme) { d.classList.add("theme-fade"); setTimeout(() => d.classList.remove("theme-fade"), 450); }
+  if (!THEMES.some((t) => t[0] === lib.theme)) { lib.theme = "emerald"; lib.save(); }   // older colour themes → Emerald
+  d.dataset.theme = lib.theme;
+  d.classList.toggle("fx", !!lib.fx);
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = { mint: "#ecf8f2", forest: "#08170f", blue: "#10213f" }[lib.theme] || "#0c241d";
+  sky.run();
+}
+/* the sky (futuristic mode): stars, slow aurora in the theme colour and a light horizon grid; paused when hidden */
+const sky = (() => {
+  const c = $("#sky"), g = c.getContext("2d"); let W = 0, H = 0, raf = 0, last = 0, stars = [];
   const dpr = Math.min(2, devicePixelRatio || 1) * 0.6;
-  let stars = [];
   const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    stars = Array.from({ length: Math.round(W * H / 5200) }, (_, i) => [((i * 97.13) % 1) * W || Math.random() * W, Math.random() * H, Math.random() * 1.3 + 0.2, Math.random() * 6]); };
+    stars = Array.from({ length: Math.round(W * H / 5200) }, () => [Math.random() * W, Math.random() * H, Math.random() * 1.3 + 0.2, Math.random() * 6]); };
+  const rgb = () => { const v = getComputedStyle(document.documentElement).getPropertyValue("--cy").trim(); const n = parseInt(v.replace("#", ""), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].join(","); };
+  let col = "167,139,250";
   const draw = (t) => {
-    g.fillStyle = "#05060f"; g.fillRect(0, 0, W, H);
-    const blobs = [["60,242,255", .2, .15], ["255,79,216", .85, .25], ["138,107,255", .5, .7]];
-    blobs.forEach(([col, x, y], i) => { const cx = W * (x + .08 * Math.sin(t / 7000 + i * 2)), cy = H * (y + .06 * Math.cos(t / 9000 + i)), r = Math.max(W, H) * .55;
-      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, `rgba(${col},.16)`); rg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
-    for (const [x, y, s, p] of stars) { g.fillStyle = `rgba(220,240,255,${.15 + .55 * Math.abs(Math.sin(t / 1400 + p))})`; g.fillRect(x, y, s, s); }
-    const hz = H * .78; g.strokeStyle = "rgba(255,79,216,.18)"; g.lineWidth = 1;
-    for (let i = 0; i < 9; i++) { const z = ((i + t / 2200) % 9) / 9, y = hz + z * z * (H - hz); g.globalAlpha = z; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-    g.globalAlpha = .35; for (let i = -8; i <= 8; i++) { g.beginPath(); g.moveTo(W / 2 + i * 10, hz); g.lineTo(W / 2 + i * W / 6, H); g.stroke(); } g.globalAlpha = 1;
+    const light = lib.theme === "mint";
+    g.clearRect(0, 0, W, H);
+    [[.2, .12, 0], [.85, .3, 1], [.5, .75, 2]].forEach(([x, y, i]) => { const cx = W * (x + .08 * Math.sin(t / 7000 + i * 2)), cy = H * (y + .06 * Math.cos(t / 9000 + i)), r = Math.max(W, H) * .55;
+      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, `rgba(${col},${light ? .14 : .18})`); rg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+    if (!light) for (const [x, y, s, p] of stars) { g.fillStyle = `rgba(230,235,255,${.12 + .5 * Math.abs(Math.sin(t / 1400 + p))})`; g.fillRect(x, y, s, s); }
+    const hz = H * .8; g.strokeStyle = `rgba(${col},.22)`; g.lineWidth = 1;
+    for (let i = 0; i < 8; i++) { const z = ((i + t / 2400) % 8) / 8, y = hz + z * z * (H - hz); g.globalAlpha = z; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    g.globalAlpha = .3; for (let i = -7; i <= 7; i++) { g.beginPath(); g.moveTo(W / 2 + i * 10, hz); g.lineTo(W / 2 + i * W / 5, H); g.stroke(); } g.globalAlpha = 1;
   };
   const loop = (t) => { raf = requestAnimationFrame(loop); if (t - last < 33) return; last = t; draw(t); };
-  const run = () => { cancelAnimationFrame(raf); if (document.hidden) return; if (reduced()) { draw(0); return; } raf = requestAnimationFrame(loop); };
+  const run = () => { cancelAnimationFrame(raf); c.hidden = !lib.fx; if (!lib.fx || document.hidden) return; col = rgb(); if (reduced()) { draw(0); return; } raf = requestAnimationFrame(loop); };
   addEventListener("resize", () => { size(); run(); }); document.addEventListener("visibilitychange", run);
-  matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", run);
-  size(); run();
+  size();
+  return { run };
 })();
 
 /* ================================================================ start */
 $("#setBtn").innerHTML = svg("gear", 22); $("#setBtn").onclick = () => (location.hash = "#settings");
 document.querySelectorAll("#tabs .ic").forEach((s) => (s.innerHTML = svg(s.dataset.ic, 24)));
 addEventListener("offline", () => toast("You're offline", true)); addEventListener("online", () => toast("Back online"));
-pruneCache(); render();
+pruneCache(); applyLook(); render();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-window.__nagham = { P, lib, parseLink, playList, next, prev, closePlayer, get player() { return player; } };
+window.__nagham = { P, lib, applyLook, parseLink, playList, next, prev, closePlayer, get player() { return player; } };

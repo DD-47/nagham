@@ -1,6 +1,6 @@
 # Nagham — music from YouTube (home-screen app for iPhone)
 
-A futuristic music player that plays YouTube through YouTube's **official player**.
+A music player that plays YouTube through YouTube's **official player**.
 It is a separate app (not part of Business Manager). It only needs these files on a free
 website. GitHub Pages is free and always on.
 
