@@ -1,6 +1,6 @@
 /* Keeps Nagham's own files on the phone so it opens instantly.
    YouTube data, pictures and videos always come straight from YouTube. */
-const VERSION = "nagham-yt-1.0.0";
+const VERSION = "nagham-yt-1.0.1";
 const FILES = ["./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest",
                "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => {

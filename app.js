@@ -4,7 +4,7 @@
    nothing is drawn over it, and YouTube's own ads and controls are untouched.
    Everything you save (key, likes, playlists, history) stays on this phone. */
 "use strict";
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 const API = "https://www.googleapis.com/youtube/v3/";
 
 /* ================================================================ helpers */
@@ -76,11 +76,13 @@ function explain(status, reason, message) {
     return "Today's free YouTube search limit is used up. It comes back every day at midnight California time (morning in North Africa). Trending and your playlists still work from memory.";
   if (reason === "keyInvalid" || /API key not valid/i.test(message || "")) return "This API key is not valid. Check it in Settings (copy it again from Google Cloud).";
   if (reason === "accessNotConfigured" || /has not been used|is disabled/i.test(message || "")) return "Your key works, but “YouTube Data API v3” is not turned on for it. In Google Cloud: APIs & Services → Library → YouTube Data API v3 → Enable.";
-  if (reason === "ipRefererBlocked" || /referer/i.test(message || "")) return "Your key is limited to another website address. In the key's settings, add this address: " + siteAddress() + "*";
+  if (reason === "ipRefererBlocked" || reason === "forbidden" || /referer|permission|caller/i.test(message || ""))
+    return "Google refused this key here (permission denied). In Google Cloud → Credentials → your key → Websites, add exactly: " + keySite() + " — and under API restrictions tick YouTube Data API v3. Then wait 5 minutes and test again.";
   if (status === 404 || reason === "videoChartNotFound") return "YouTube has no music chart for this country. Pick another country.";
   return message ? `YouTube said: ${message}` : `YouTube answered with an error (${status}).`;
 }
 const siteAddress = () => location.origin + location.pathname.replace(/[^/]*$/, "");
+const keySite = () => location.origin + "/*";      // Google only sees the site (not the folder) of a request
 async function yt(path, params, { cacheMin = 0 } = {}) {
   if (!lib.key) throw new ApiError("NO_KEY");
   const q = new URLSearchParams({ ...params, key: lib.key });
@@ -462,7 +464,7 @@ function settingsView() {
         <li>At the top, open the project list → <b>New project</b> → name it <code>Nagham</code> → <b>Create</b>. Make sure it is selected.</li>
         <li>Menu ☰ → <b>APIs &amp; Services</b> → <b>Library</b> → search <code>YouTube Data API v3</code> → open it → <b>Enable</b>.</li>
         <li><b>APIs &amp; Services</b> → <b>Credentials</b> → <b>+ Create credentials</b> → <b>API key</b>. Copy the key.</li>
-        <li>Protect it: open the new key → <b>Application restrictions</b>: <b>Websites</b> → add <code>${esc(addr)}*</code>. <b>API restrictions</b>: <b>Restrict key</b> → tick <b>YouTube Data API v3</b> → <b>Save</b>.</li>
+        <li>Protect it: open the new key → <b>Application restrictions</b>: <b>Websites</b> → add <code>${esc(keySite())}</code>. <b>API restrictions</b>: <b>Restrict key</b> → tick <b>YouTube Data API v3</b> → <b>Save</b>.</li>
         <li>Paste the key above and tap <b>Save and test</b>. (Changes can take a few minutes to work.)</li>
       </ol>
       <p class="sub" style="margin-top:10px">It's free: no card is needed for this key. Google gives about 100 searches a day; trending lists and playlists cost almost nothing.</p>

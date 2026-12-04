@@ -37,7 +37,7 @@ trending.
 4. **APIs & Services** → **Credentials** → **+ Create credentials** → **API key**. Copy the key.
 5. Protect it:
    - Open the key. Under **Application restrictions**, choose **Websites** and add
-     `https://YOUR-NAME.github.io/nagham/*`.
+     `https://YOUR-NAME.github.io/*` (the site only, not the folder).
    - Under **API restrictions**, choose **Restrict key**, tick **YouTube Data API v3**, then click
      **Save**.
 6. In Nagham: ⚙ (top right) → paste the key → **Save and test**. Changes can take a few minutes.
